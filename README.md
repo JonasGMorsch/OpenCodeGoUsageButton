@@ -7,7 +7,7 @@ Adds an **OpenCode Go usage pill** to [OpenCode Desktop](https://opencode.ai) an
 ## What it does
 
 - **Session header pill**: `Usage: N%` (5-hour rolling window) with a tooltip and click-to-open dialog.
-- **Detail dialog**: 3 bars (5-hour / Weekly / Monthly), reset times, Refresh and Close buttons; errors appear in red.
+- **Detail dialog**: centered 3 bars (5h / Week / Month), clean 24-hour reset dates (`Resets on HH:MM` / `Resets on DD/MM at HH:MM`), monthly pace projection, Refresh and Close buttons; errors appear in red.
 - **Palette command**: `Show Go usage`.
 - **Model-picker meter**: publishes the same windows via `Models.SetGoUsage`.
 - **Agent tool**: `go.usage` (`go_usage`) for server/TUI sessions.
