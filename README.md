@@ -83,7 +83,7 @@ The `scripts/` folder also contains:
 - `update-desktop.ps1` — applies staged Desktop updates when the app is idle and the backend is quiet. It never touches sleep/hibernate.
 - `register-update-task.ps1` — sets the admin shim on `opencode-desktop.exe` and registers the idle + repeating update task with highest privileges.
 - `check-admin.ps1` — verifies elevation, shim, task level, and installed/staged versions.
-- `restart-desktop.ps1` — full restart helper for the Desktop app and its sidecars.
+- `restart-desktop.ps1` — instant full restart of the Desktop app and its sidecars. Add `-Detached` to arm it from a script or agent and keep running; it relaunches elevated via UAC when needed.
 - `go-key-rescue.py` — copies the app's active Go credential into `auth.json` and prints the three usage windows without ever printing the key.
 
 ## Update an existing install

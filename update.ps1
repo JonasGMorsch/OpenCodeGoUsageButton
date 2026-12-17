@@ -26,6 +26,13 @@ foreach ($f in @('plugin.toml','init.js')) {
   if (!(Test-Path $a) -or !(Test-Path $b)) { $current = $false; break }
   if ((Get-FileHash $a).Hash -ne (Get-FileHash $b).Hash) { $current = $false; break }
 }
+$scriptDir = Join-Path $env:USERPROFILE '.config\opencode\scripts'
+foreach ($f in @('update-desktop.ps1','register-update-task.ps1','check-admin.ps1','restart-desktop.ps1')) {
+  $a = Join-Path (Join-Path $here 'scripts') $f
+  $b = Join-Path $scriptDir $f
+  if (!(Test-Path $a) -or !(Test-Path $b)) { $current = $false; break }
+  if ((Get-FileHash $a).Hash -ne (Get-FileHash $b).Hash) { $current = $false; break }
+}
 if ($current -and (Test-Path (Join-Path $plug 'dist'))) { $current = $false }
 if ($current) {
   Write-Output 'Up to date: installed copies match this folder.'

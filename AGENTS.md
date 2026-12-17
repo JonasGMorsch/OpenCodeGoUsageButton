@@ -187,14 +187,18 @@ scripts/restart-desktop.ps1  full restart: kills opencode-desktop +
                  opencode-cli/opencode-pty/bun, verifies none remain,
                  relaunches the app (elevated via -Verb RunAs when the
                  caller is not elevated; UAC consents once).
-                 `-DelaySeconds N` arms it detached so an agent survives
-                 to report; `-NoRelaunch` stops without relaunching.
+                 Instant by default (no delay; `-DelaySeconds N` only
+                 when wanted); `-Detached` re-spawns the script hidden
+                 in its own process so an agent survives the kill;
+                 `-NoRelaunch` stops without relaunching.
                  AGENT WORKFLOW (standing rule): after changing plugin
-                 files, reload = restart. Arm a restart mid-turn with
-                 `-DelaySeconds N` detached and end the turn; OpenCode
-                 RESUMES the prompt after the restart, so the agent can
-                 verify check-admin + the plugin/dialog afterwards. Do
-                 not ask the user to restart or reload by hand.
+                 files, reload = restart. Fire an INSTANT restart
+                 mid-turn with `powershell -NoProfile -ExecutionPolicy
+                 Bypass -File scripts\restart-desktop.ps1 -Detached` and
+                 end the turn; OpenCode RESUMES the prompt after the
+                 restart, so the agent can verify check-admin + the
+                 plugin/dialog afterwards. Do not ask the user to
+                 restart or reload by hand.
 install.ps1 / install.sh  plugin copy (server half -> config plugins,
                  GUI half -> data plugins), npm install for the server
                  half, script copy.
