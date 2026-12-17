@@ -47,7 +47,7 @@ function fmtReset(t) {
 
 // Monthly pace: the monthly window is ~30 days ending at monthlyResetsAt.
 // Project the current monthly percent across the whole window.
-function monthProjected() {
+function monthProjected(state) {
   if (state.monthly < 0 || !state.monthlyResetsAt) return -1;
   const span = 30 * 24 * 60 * 60 * 1000;
   const left = state.monthlyResetsAt - Date.now();
@@ -58,8 +58,8 @@ function monthProjected() {
   return Math.round(state.monthly / frac);
 }
 
-function paceText() {
-  const proj = monthProjected();
+function paceText(state) {
+  const proj = monthProjected(state);
   if (proj < 0) return "";
   if (proj > 100) {
     return "At this pace, you will exceed the quota before reset (month heading to ~" + proj + "%).";
@@ -274,7 +274,7 @@ module.exports = plugin.defineWindow((ctx) => {
           row("Week", state.weekly, state.weeklyResetsAt),
           row("Month", state.monthly, state.monthlyResetsAt),
         ];
-        const pace = paceText();
+        const pace = paceText(state);
         if (pace) content.push(ui.text(pace, { size: 12, color: "text-weak", wrap: true }));
         content.push(ui.text("Aggregate limits, no per-model breakdown.", { size: 12, color: "text-weaker" }));
         if (state.error) {

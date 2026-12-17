@@ -185,9 +185,16 @@ scripts/check-admin.ps1  read-only verifier for §§8–9: per-process
                  task RunLevel, installed (dll) vs staged versions.
 scripts/restart-desktop.ps1  full restart: kills opencode-desktop +
                  opencode-cli/opencode-pty/bun, verifies none remain,
-                 relaunches the app (UAC consents via the shim).
+                 relaunches the app (elevated via -Verb RunAs when the
+                 caller is not elevated; UAC consents once).
                  `-DelaySeconds N` arms it detached so an agent survives
                  to report; `-NoRelaunch` stops without relaunching.
+                 AGENT WORKFLOW (standing rule): after changing plugin
+                 files, reload = restart. Arm a restart mid-turn with
+                 `-DelaySeconds N` detached and end the turn; OpenCode
+                 RESUMES the prompt after the restart, so the agent can
+                 verify check-admin + the plugin/dialog afterwards. Do
+                 not ask the user to restart or reload by hand.
 install.ps1 / install.sh  plugin copy (server half -> config plugins,
                  GUI half -> data plugins), npm install for the server
                  half, script copy.
@@ -562,6 +569,12 @@ rules; it never touches sleep/hibernate.
    Fixed: added `capabilities = ["network"]` to `plugin.toml`, reloaded
    via Settings › Extensions › Plugins, re-approved the trust prompt.
    Pill then showed the live rolling percent (`Usage: 0%` at the time).
+7. **2026-12-17: dialog render crashed `ReferenceError: Unknown
+   identifier 'state'`** → top-level helpers (`monthProjected`,
+   `paceText`) cannot see `state` declared inside `defineWindow`; pass
+   `state` as an argument. Smoke-test `init.js` with stubbed
+   `@opencode/plugin` + `@opencode/ui` before restarting (copy it to
+   `.cjs` in a temp dir: the repo's `package.json` is `type: module`).
 
 ## 11. Retired: `/usage` is gone on purpose
 
