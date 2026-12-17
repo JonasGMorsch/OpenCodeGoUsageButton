@@ -131,8 +131,11 @@ plugins/go-usage/
   init.js        Psychoscript window half (contract 1.15):
                  - session.header slot: ui.pill "Usage: N%", tooltip,
                    click -> Dialog "detail"
-                 - dialog: 3 bars (green <50%, orange 50-75%,
-                   red >75%) for 5h/Weekly/Monthly + resetsAt +
+                 - dialog: centered content column (max 420) with 3
+                   bars (green <50%, orange 50-75%, red >75%) for
+                   5h/Week/Month, percent row, reset line
+                   (`Resets on HH:MM` / `Resets on DD/MM at HH:MM`,
+                   local 24h), monthly pace projection line, centered
                    Refresh/Close; errors in red
                  - command `show` ("Show Go usage")
                  - Models.SetGoUsage(...) -> native model-picker meter

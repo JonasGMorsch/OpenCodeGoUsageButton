@@ -23,13 +23,48 @@ function ms(v) {
   return isFinite(t) ? t : 0;
 }
 
-function fmtDate(t) {
-  if (!t) return "-";
-  try {
-    return new Date(t).toLocaleString();
-  } catch (e) {
-    return "-";
+function pad2(n) {
+  return n < 10 ? "0" + n : "" + n;
+}
+
+// "Resets on 19:40" (today), "Resets on 20/12 at 21:00" (this year),
+// "Resets on 20/12/2027 at 21:00" (another year). 24-hour local time.
+function fmtReset(t) {
+  if (!t) return "Resets: -";
+  const d = new Date(t);
+  if (isNaN(d.getTime())) return "Resets: -";
+  const now = new Date();
+  const hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (sameDay) return "Resets on " + hm;
+  const dm = pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1);
+  if (d.getFullYear() === now.getFullYear()) return "Resets on " + dm + " at " + hm;
+  return "Resets on " + dm + "/" + d.getFullYear() + " at " + hm;
+}
+
+// Monthly pace: the monthly window is ~30 days ending at monthlyResetsAt.
+// Project the current monthly percent across the whole window.
+function monthProjected() {
+  if (state.monthly < 0 || !state.monthlyResetsAt) return -1;
+  const span = 30 * 24 * 60 * 60 * 1000;
+  const left = state.monthlyResetsAt - Date.now();
+  if (left <= 0) return state.monthly;
+  const elapsed = span - left;
+  if (elapsed <= 0) return state.monthly;
+  const frac = Math.max(0.05, Math.min(1, elapsed / span));
+  return Math.round(state.monthly / frac);
+}
+
+function paceText() {
+  const proj = monthProjected();
+  if (proj < 0) return "";
+  if (proj > 100) {
+    return "At this pace, you will exceed the quota before reset (month heading to ~" + proj + "%).";
   }
+  return "At this pace, you will stay within the quota (month ending at ~" + proj + "%).";
 }
 
 function barColor(p) {
@@ -194,17 +229,17 @@ module.exports = plugin.defineWindow((ctx) => {
     task.spawn(() => refresh(false));
   });
 
-  function row(view, name, percent, resetsAt) {
+  function row(name, percent, resetsAt) {
     const p = percent >= 0 ? percent : 0;
-    return ui.col({ gap: 4 }, [
-      ui.row({ justify: "between", align: "center" }, [
+    return ui.col({ gap: 4, w: "full" }, [
+      ui.row({ justify: "between", align: "center", w: "full" }, [
         ui.text(name, { size: 13, color: "text-base" }),
         ui.text(percent >= 0 ? percent + "%" : "-", { size: 13, color: "text-weak", tabular: true }),
       ]),
-      ui.box({ h: 6, w: "full", fill: "surface-3", radius: 3, clip: 3 }, [
+      ui.row({ h: 6, w: "full", fill: "surface-3", radius: 3, clip: 3 }, [
         ui.box({ h: 6, w: `${p}%`, fill: barColor(percent), radius: 3 }),
       ]),
-      ui.text("resets " + fmtDate(resetsAt), { size: 12, color: "text-weaker" }),
+      ui.text(fmtReset(resetsAt), { size: 12, color: "text-weaker" }),
     ]);
   }
 
@@ -234,19 +269,20 @@ module.exports = plugin.defineWindow((ctx) => {
     size: "normal",
     render: (view) => {
       return view.Memo("detail", changed.Version(), () => {
-        const body = [
-          ui.col({ gap: 12, w: 340 }, [
-            row(view, "5 hours", state.rolling, state.rollingResetsAt),
-            row(view, "Weekly", state.weekly, state.weeklyResetsAt),
-            row(view, "Monthly", state.monthly, state.monthlyResetsAt),
-            ui.text("Aggregate limits, no per-model breakdown.", { size: 12, color: "text-weaker" }),
-          ]),
+        const content = [
+          row("5h", state.rolling, state.rollingResetsAt),
+          row("Week", state.weekly, state.weeklyResetsAt),
+          row("Month", state.monthly, state.monthlyResetsAt),
         ];
+        const pace = paceText();
+        if (pace) content.push(ui.text(pace, { size: 12, color: "text-weak", wrap: true }));
+        content.push(ui.text("Aggregate limits, no per-model breakdown.", { size: 12, color: "text-weaker" }));
         if (state.error) {
-          body.push(ui.text("Error: " + state.error, { size: 12, color: "status-danger" }));
+          content.push(ui.text("Error: " + state.error, { size: 12, color: "status-danger" }));
         }
-        body.push(
-          ui.row({ justify: "end", gap: 8, mt: 4 }, [
+        return ui.col({ gap: 14, pad: 16, w: "full", align: "center" }, [
+          ui.col({ gap: 12, w: "full", maxW: 420 }, content),
+          ui.row({ justify: "center", gap: 8, w: "full" }, [
             ui.button({
               text: "Refresh",
               size: "small",
@@ -259,9 +295,8 @@ module.exports = plugin.defineWindow((ctx) => {
               size: "small",
               onPress: view.Handler(() => Dialog.Close()),
             }),
-          ])
-        );
-        return ui.col({ gap: 12, pad: 16 }, body);
+          ]),
+        ]);
       });
     },
   });
