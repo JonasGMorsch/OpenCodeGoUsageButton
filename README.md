@@ -26,6 +26,14 @@ The Go API key is read from OpenCode's local credential store (`/api/credential`
 
 ## Install
 
+### Track it in GitHub Desktop (optional)
+
+GitHub Desktop -> File -> Add local repository -> pick this folder (or
+clone `JonasGMorsch/OpenCodeGoUsageButton` from the app). The
+`github open <path>` CLI command opens the app but does not reliably
+register an already-cloned folder — add it from the menu if it is not
+listed.
+
 ### Windows
 
 From this folder in any shell:

@@ -49,10 +49,27 @@ catch { Write-Output ('MISSING: ' + $_.Exception.Message) }
 Write-Output '--- task:'
 schtasks /Query /TN 'OpenCode Desktop auto-update' /XML 2>$null | Select-String -Pattern 'RunLevel|Enabled>true' | Select-Object -First 3
 Write-Output '--- versions:'
+$iv = $null
 try {
   $dll = Join-Path (Split-Path -Parent $appExe) 'opencode-desktop.dll'
-  if (Test-Path $dll) { Write-Output ('installed: ' + (Get-Item $dll).VersionInfo.FileVersion) }
-  else { Write-Output ('installed: ' + (Get-Item $appExe -ErrorAction Stop).VersionInfo.FileVersion) }
+  if (Test-Path $dll) { $iv = (Get-Item $dll).VersionInfo.FileVersion }
+  else { $iv = (Get-Item $appExe -ErrorAction Stop).VersionInfo.FileVersion }
+  Write-Output ('installed: ' + $iv)
 } catch { Write-Output '(not installed)' }
+$sv = @()
 Get-ChildItem (Join-Path $env:LOCALAPPDATA '@opencodedesktop-updater\pending\opencode-desktop-win-*.exe') -ErrorAction SilentlyContinue |
-  Select-Object -ExpandProperty VersionInfo | Select-Object -ExpandProperty FileVersion | ForEach-Object { 'staged: ' + $_ }
+  ForEach-Object { $sv += $_.VersionInfo.FileVersion; Write-Output ('staged: ' + $_.VersionInfo.FileVersion) }
+if ($iv -and $sv.Count -gt 0) {
+  try {
+    if ([Version]$sv[0] -gt [Version]$iv) { Write-Output 'verdict: staged newer -> update pending' }
+    else { Write-Output 'verdict: staged older/equal -> updater will no-op (already current)' }
+  } catch { Write-Output 'verdict: could not compare versions' }
+}
+Write-Output '--- verdict:'
+$mainIL = $null
+foreach ($p in (Get-CimInstance Win32_Process -Filter "Name='opencode-desktop.exe' OR Name='OpenCode.exe'" -ErrorAction SilentlyContinue)) {
+  if ($p.CommandLine -notmatch '--type=') { $mainIL = [IL]::Level($p.ProcessId) }
+}
+if (-not $mainIL) { Write-Output 'app not running - IL check skipped (launch it, expect High once shim applies)' }
+elseif ($mainIL -eq 'High(admin)') { Write-Output 'OK: MAIN is High(admin)' }
+else { Write-Output ("MISMATCH: MAIN is {0} - relaunch from Start/Explorer (shim) or elevated shell; force-close will still work from the HighestAvailable task" -f $mainIL) }

@@ -8,7 +8,11 @@
 # Agent use: this kills your own host. Arm it detached with a delay and
 # return first, e.g.:
 #   Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"<repo>\scripts\restart-desktop.ps1`" -DelaySeconds 5"
-# Relaunch goes through the RUNASADMIN shim, so expect one UAC consent.
+# Relaunch: the RUNASADMIN shim is honored by shell launches (Explorer /
+# Start menu), NOT by Start-Process from a non-elevated process - that
+# yields a Medium app with the shim still in place (seen 2026-12-17).
+# So: elevated shell -> plain start (no prompt); otherwise -Verb RunAs
+# (one UAC consent) so the app really runs as admin.
 # Logs to restart-desktop.log next to opencode.log.
 param(
   [int]$DelaySeconds = 0,
@@ -32,6 +36,17 @@ if ($left.Count -gt 0) { Log ("STILL ALIVE (need elevated shell?): " + (($left |
 Log 'all stopped'
 if (-not $NoRelaunch) {
   if (!(Test-Path $appExe)) { Log 'OpenCode Desktop exe not found - not relaunching'; exit 1 }
-  Start-Process $appExe
-  Log ("relaunched (approve UAC if the shim prompts): {0}" -f $appExe)
+  $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  if ($isAdmin) {
+    Start-Process $appExe
+    Log ("relaunched elevated (no prompt): {0}" -f $appExe)
+  } else {
+    try {
+      Start-Process $appExe -Verb RunAs -ErrorAction Stop
+      Log ("relaunched via RunAs - approve the UAC prompt: {0}" -f $appExe)
+    } catch {
+      Log ("elevated relaunch failed ({0}) - plain launch, app will be Medium" -f $_.Exception.Message)
+      Start-Process $appExe
+    }
+  }
 }

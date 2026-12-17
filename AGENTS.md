@@ -413,7 +413,14 @@ Rules, all load-bearing:
    force-close denies everything, run `scripts\check-admin.ps1` first.
 2. Never launch the app from an elevated shell to "help": the child
    keeps whatever token it gets. Launch from Start/taskbar; verify with
-   `scripts\check-admin.ps1` (MAIN must read High).
+   `scripts\check-admin.ps1` (MAIN must read High). CAVEAT (seen
+   2026-12-17): the RUNASADMIN shim is honored by SHELL launches
+   (Explorer / Start menu), NOT by `Start-Process` from a non-elevated
+   process — that silently yields a Medium app with the shim still in
+   place (restart-desktop.ps1 now relaunches with `-Verb RunAs` when
+   not elevated, so expect one UAC consent). A HighestAvailable task
+   can still close a Medium app, so the updater works either way, but
+   the operator requirement is High.
 3. Removing the shim (operator order only): delete that one `Layers`
    value, fully quit, relaunch normally, re-verify MAIN. A
    `HighestAvailable` task can manage a Medium app, never the reverse.
