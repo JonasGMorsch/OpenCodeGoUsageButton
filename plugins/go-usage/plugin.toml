@@ -1,0 +1,6 @@
+id = "go-usage"
+name = "OpenCode Go usage"
+version = "2.0.0"
+contract = "1.15"
+description = "Shows the OpenCode Go allowance in the session header with a detail dialog."
+capabilities = ["network"]
