@@ -433,6 +433,8 @@ never required for the rescue itself.
 - OpenCode Desktop >= 2.6.0 installed and signed in to Go (models answer
   prompts).
 - This project folder (with `plugins/`, `scripts/`, `install.ps1`).
+  Public repo: `https://github.com/JonasGMorsch/OpenCodeGoUsageButton`
+  (clone it, or copy the folder).
 
 ### 1. Confirm it really is OpenCode v2.6+
 
