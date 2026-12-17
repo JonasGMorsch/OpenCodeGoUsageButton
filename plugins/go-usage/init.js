@@ -234,12 +234,12 @@ module.exports = plugin.defineWindow((ctx) => {
     return ui.col({ gap: 4, w: "full" }, [
       ui.row({ justify: "between", align: "center", w: "full" }, [
         ui.text(name, { size: 13, color: "text-base" }),
-        ui.text(percent >= 0 ? percent + "%" : "-", { size: 13, color: "text-weak", tabular: true }),
+        ui.text(percent >= 0 ? percent + "%" : "-", { size: 13, color: "text-base", tabular: true }),
       ]),
       ui.row({ h: 6, w: "full", fill: "surface-3", radius: 3, clip: 3 }, [
         ui.box({ h: 6, w: `${p}%`, fill: barColor(percent), radius: 3 }),
       ]),
-      ui.text(fmtReset(resetsAt), { size: 12, color: "text-weaker" }),
+      ui.text(fmtReset(resetsAt), { size: 12, color: "text-base" }),
     ]);
   }
 
@@ -275,8 +275,8 @@ module.exports = plugin.defineWindow((ctx) => {
           row("Month", state.monthly, state.monthlyResetsAt),
         ];
         const pace = paceText(state);
-        if (pace) content.push(ui.text(pace, { size: 12, color: "text-weak", wrap: true }));
-        content.push(ui.text("Aggregate limits, no per-model breakdown.", { size: 12, color: "text-weaker" }));
+        if (pace) content.push(ui.text(pace, { size: 13, color: "text-base", wrap: true }));
+        content.push(ui.text("Aggregate limits, no per-model breakdown.", { size: 12, color: "text-base" }));
         if (state.error) {
           content.push(ui.text("Error: " + state.error, { size: 12, color: "status-danger" }));
         }
