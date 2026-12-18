@@ -210,11 +210,12 @@ scripts/restart-desktop.ps1  full restart: kills opencode-desktop +
                  files, reload = restart. Fire an INSTANT restart
                  mid-turn with `powershell -NoProfile -ExecutionPolicy
                  Bypass -File scripts\restart-desktop.ps1 -Detached` and
-                 end the turn; OpenCode RESUMES the prompt after the
-                 restart, so the agent can verify check-admin + the
-                 plugin/dialog afterwards. The mid-prompt interruption is
-                 intended - a clean turn-end defeats the resume test. Do
-                 not ask the user to restart or reload by hand.
+                 stop there: the restart kills the in-flight turn mid-prompt
+                 on purpose, OpenCode RESUMES the same prompt after the
+                 relaunch, and the resumed agent verifies check-admin +
+                 the plugin/dialog. A clean turn-end before firing defeats
+                 the resume test. Do not ask the user to restart or reload
+                 by hand.
 install.ps1 / install.sh  plugin copy (server half -> config plugins,
                  GUI half -> data plugins), npm install for the server
                  half, script copy (incl. key rescue).
