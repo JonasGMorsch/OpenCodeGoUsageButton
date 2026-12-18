@@ -201,11 +201,11 @@ scripts/restart-desktop.ps1  full restart: kills opencode-desktop +
                  restart or reload by hand.
 install.ps1 / install.sh  plugin copy (server half -> config plugins,
                  GUI half -> data plugins), npm install for the server
-                 half, script copy.
-update.ps1 / update.sh  updater: skips everything if both installed
-                 copies match the repo (and no stale dist/ remains),
-                 otherwise runs the installer. Run this (not install)
-                 for routine updates.
+                 half, script copy (incl. key rescue).
+update.ps1 / update.sh  updater: skips everything if plugin and
+                 installed script copies match the repo (and no stale
+                 dist/ remains), otherwise runs the installer. Run this
+                 (not install) for routine updates.
 ```
 
 Built with `@opencode/plugin` floor `^2.3.0` for the server half. The

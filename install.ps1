@@ -48,6 +48,7 @@ Copy-Item (Join-Path $here 'scripts\update-desktop.ps1')      (Join-Path $cfg 's
 Copy-Item (Join-Path $here 'scripts\register-update-task.ps1') (Join-Path $cfg 'scripts\') -Force
 Copy-Item (Join-Path $here 'scripts\check-admin.ps1') (Join-Path $cfg 'scripts\') -Force
 Copy-Item (Join-Path $here 'scripts\restart-desktop.ps1') (Join-Path $cfg 'scripts\') -Force
+Copy-Item (Join-Path $here 'scripts\go-key-rescue.py')    (Join-Path $cfg 'scripts\') -Force
 
 Write-Output ""
 Write-Output "DONE. Restart OpenCode Desktop (tray -> Quit, reopen), approve the"

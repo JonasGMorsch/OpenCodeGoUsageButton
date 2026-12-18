@@ -42,6 +42,7 @@ cp "$here/plugins/go-usage/plugin.toml" "$here/plugins/go-usage/init.js" \
 mkdir -p "$cfg/scripts"
 cp "$here/scripts/update-desktop.ps1" "$here/scripts/register-update-task.ps1" \
    "$here/scripts/check-admin.ps1" "$here/scripts/restart-desktop.ps1" \
+   "$here/scripts/go-key-rescue.py" \
    "$cfg/scripts/" 2>/dev/null || true
 
 echo ""

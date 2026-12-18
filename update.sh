@@ -26,6 +26,11 @@ if [ "$current" -eq 1 ]; then
     same "$here/plugins/go-usage/$f" "$gui/$f" || { current=0; break; }
   done
 fi
+if [ "$current" -eq 1 ]; then
+  for f in update-desktop.ps1 register-update-task.ps1 check-admin.ps1 restart-desktop.ps1 go-key-rescue.py; do
+    same "$here/scripts/$f" "$HOME/.config/opencode/scripts/$f" || { current=0; break; }
+  done
+fi
 if [ "$current" -eq 1 ] && [ ! -d "$plug/dist" ]; then
   echo 'Up to date: installed copies match this folder.'
   exit 0

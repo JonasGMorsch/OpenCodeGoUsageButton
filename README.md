@@ -98,6 +98,8 @@ powershell -ExecutionPolicy Bypass -File update.ps1
 bash update.sh
 ```
 
+The updater logs whether a full install ran (`Update needed`) or the installed plugin/script copies already match (`Up to date`). After a plugin update, restart OpenCode Desktop (`scripts\restart-desktop.ps1 -Detached` on Windows) and approve the trust prompt if it appears.
+
 ## Documentation
 
 See [AGENTS.md](AGENTS.md) for the full manual: architecture, credential handling, troubleshooting, migration notes from the Electron era, and the fresh-PC setup recipe.
