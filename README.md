@@ -12,7 +12,7 @@ Adds an **OpenCode Go usage pill** to [OpenCode Desktop](https://opencode.ai) an
 - **Model-picker meter**: publishes the same windows via `Models.SetGoUsage`.
 - **Agent tool**: `go.usage` (`go_usage`) for server/TUI sessions.
 - **TUI footer**: `Go N%|N%|N%` in terminal sessions.
-- **Refresh policy**: every 5 minutes, after each prompt run (minimum 2-minute gap), and on manual Refresh.
+- **Refresh policy**: every 5 minutes, after each prompt run (minimum 2-minute gap), and on manual Refresh. At app start, transient failures retry briefly (1/2/3/5/8 s) before showing `Usage: err`; persistent errors still appear in the dialog.
 
 The Go API key is read from OpenCode's local credential store (`/api/credential` for the GUI half, `auth.json` / `OPENCODE_GO_API_KEY` for the server half) and is never logged or printed.
 
@@ -80,9 +80,9 @@ Restart OpenCode Desktop and approve the plugin trust prompt.
 
 The `scripts/` folder also contains:
 
-- `update-desktop.ps1` — applies staged Desktop updates when the app is idle and the backend is quiet. It never touches sleep/hibernate.
+- `update-desktop.ps1` — applies staged Desktop updates when the app is idle and the backend is quiet (both the 2.6.3+ ready-bundle layout and the legacy pending installer). It never touches sleep/hibernate.
 - `register-update-task.ps1` — sets the admin shim on `opencode-desktop.exe` and registers the idle + repeating update task with highest privileges.
-- `check-admin.ps1` — verifies elevation, shim, task level, and installed/staged versions.
+- `check-admin.ps1` — verifies elevation, shim, task level, and installed/staged versions. The array `staged:` reads the legacy pending installer; after a 2.6.3+ ready-bundle update it may still show the old pending version while `installed:` is current — that is normal (`staged older/equal -> updater will no-op`).
 - `restart-desktop.ps1` — instant full restart of the Desktop app and its sidecars. Add `-Detached` to arm it from a script or agent and keep running; it relaunches elevated via UAC when needed.
 - `go-key-rescue.py` — copies the app's active Go credential into `auth.json` and prints the three usage windows without ever printing the key.
 

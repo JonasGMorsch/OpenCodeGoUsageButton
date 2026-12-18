@@ -165,9 +165,8 @@ function UserPresent() {
 }
 $pendingDir = Join-Path $env:LOCALAPPDATA '@opencodedesktop-updater\pending'
 $infoPath = Join-Path $pendingDir 'update-info.json'
-$staged = Get-ChildItem (Join-Path $pendingDir 'opencode-desktop-win-*.exe') -ErrorAction SilentlyContinue |
+$oldInstaller = Get-ChildItem (Join-Path $pendingDir 'opencode-desktop-win-*.exe') -ErrorAction SilentlyContinue |
   Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $staged) { Log 'no staged installer - nothing to do'; exit 0 }
 $appPaths = @()
 $proc = Get-AppProcs | Select-Object -First 1
 if ($proc -and $proc.Path) { $appPaths += $proc.Path }
@@ -177,12 +176,54 @@ $appPaths += Join-Path $env:LOCALAPPDATA 'Programs\ai.opencode.desktop\OpenCode.
 $installed = $null
 foreach ($p in $appPaths) { if ($p -and (Test-Path $p)) { $installed = $p; break } }
 if (-not $installed) { Log 'OpenCode Desktop exe not found - aborting'; exit 1 }
-$sv = Ver $staged.FullName
+$rootDir = Split-Path -Parent $installed
+$progsDir = Split-Path -Parent $rootDir
 $iv = InstalledVer $installed
-Log ("staged={0} installed={1}" -f $sv, $iv)
+
+# 2.6.3+ updater stages an unpacked ready bundle beside the install root:
+#   %LOCALAPPDATA%\Programs\.@opencode-aidesktop.ready-<sha256>-<pid>-<seq>
+# with .@opencode-aidesktop.stage-receipt.json {dir, version, channel}.
+# Older builds used an NSIS installer in @opencodedesktop-updater\pending.
+$ready = $null
+$receiptPath = Join-Path $progsDir '.@opencode-aidesktop.stage-receipt.json'
+if (Test-Path $receiptPath) {
+  try {
+    $rc = Get-Content $receiptPath -Raw | ConvertFrom-Json
+    $rname = [string]$rc.dir
+    if ($rname -match '^\.@opencode-aidesktop\.ready-[0-9a-fA-F]{64}-[0-9]+-[0-9]+$') {
+      $rdir = Join-Path $progsDir $rname
+      $rex = Join-Path $rdir 'opencode-desktop.exe'
+      $rdll = Join-Path $rdir 'opencode-desktop.dll'
+      if ((Test-Path $rdir) -and (Test-Path $rex) -and (Test-Path $rdll)) {
+        $rver = InstalledVer $rex
+        $rv = $null
+        try { $rv = [Version]([string]$rc.version) } catch {}
+        if ($rver -and $rv -and $rver -eq $rv) {
+          $rsha = ''
+          if ($rname -match '^\.@opencode-aidesktop\.ready-([0-9a-fA-F]{64})-') { $rsha = $Matches[1].ToLower() }
+          $ready = New-Object PSObject -Property @{ Dir = $rdir; Name = $rname; Version = $rver; Sha256 = $rsha }
+        } else {
+          Log ("ready stage version mismatch (receipt={0}, dll={1}) - ignoring" -f $rc.version, $rver)
+        }
+      } else {
+        Log ("ready stage incomplete ({0}) - ignoring" -f $rname)
+      }
+    } elseif ($rname) {
+      Log ("unexpected stage-receipt dir name ({0}) - ignoring" -f $rname)
+    }
+  } catch { Log ("stage-receipt unreadable ({0}) - ignoring" -f $_.Exception.Message) }
+}
+$mode = $null; $sv = $null; $staged = $null
+if ($ready) { $mode = 'ready'; $sv = $ready.Version }
+if ($oldInstaller) {
+  $ov = Ver $oldInstaller.FullName
+  if ($ov -and ((-not $sv) -or ($ov -gt $sv))) { $mode = 'nsis'; $sv = $ov; $staged = $oldInstaller }
+}
+if (-not $mode) { Log 'no staged update - nothing to do'; exit 0 }
 if (-not $sv -or -not $iv) { Log 'could not read versions - aborting'; exit 1 }
+Log ("staged={0} installed={1} (mode={2})" -f $sv, $iv, $mode)
 if ($sv -le $iv) { Log 'already current - nothing to do'; exit 0 }
-if (Test-Path $infoPath) {
+if ($mode -eq 'nsis' -and (Test-Path $infoPath)) {
   try {
     $info = Get-Content $infoPath -Raw | ConvertFrom-Json
     if ($info.fileName -and ($info.fileName -ne $staged.Name)) { Log ("update-info mismatch ({0}) - aborting" -f $info.fileName); exit 1 }
@@ -252,6 +293,51 @@ if ($procs) {
   elseif ($fresh.Count -eq $after.Count) { Log ("PIDs all changed ({0}) - app relaunched itself" -f ($fresh -join ',')) }
   else { Log ("still running: {0}" -f ($after -join ',')) }
   if ($after.Count -gt 0) { Log 'force close failed - aborting'; exit 1 }
+}
+if ($mode -eq 'ready') {
+  $now = InstalledVer $installed
+  if ($now -and $now -ge $sv) { Log ("app already updated to {0} during quit - done" -f $now); exit 0 }
+  if (-not (Test-Path $ready.Dir)) { Log ("ready bundle missing after close ({0}) - aborting" -f $ready.Name); exit 1 }
+  Log ("installing {0} via --apply-update helper" -f $sv)
+  try {
+    $instJson = Join-Path $rootDir 'install.json'
+    if (Test-Path $instJson) { Copy-Item $instJson (Join-Path $ready.Dir 'install.json') -Force }
+    $updatesDir = Join-Path $env:LOCALAPPDATA 'rune-opencode.stable\Cache\Updates'
+    New-Item -ItemType Directory -Force $updatesDir | Out-Null
+    $hp = "opencode-update-helper-$PID"
+    $helperExe = Join-Path $updatesDir ($hp + '.exe')
+    $helperDll = Join-Path $updatesDir ($hp + '.dll')
+    Copy-Item (Join-Path $ready.Dir 'opencode-desktop.exe') $helperExe -Force
+    Copy-Item (Join-Path $ready.Dir 'opencode-desktop.dll') $helperDll -Force
+  } catch { Log ("could not prepare update helper: {0} - aborting" -f $_.Exception.Message); exit 1 }
+  $a = @('--apply-update','--wait','0','--root',$rootDir,'--staged',$ready.Dir,'--exe','opencode-desktop.exe',
+    '--version',([string]$ready.Version),'--sha256',$ready.Sha256,'--updates',$updatesDir,'--cwd',$env:USERPROFILE)
+  if ($wasRunning) { $a += '--relaunch' }
+  $a += '--'
+  $argStr = ($a | ForEach-Object { '"' + ([string]$_ -replace '"','\"') + '"' }) -join ' '
+  $oldEnv = $env:RUNE_UPDATE_COMPANION_DLL
+  $env:RUNE_UPDATE_COMPANION_DLL = 'opencode-desktop.dll'
+  try {
+    $p = Start-Process -FilePath $helperExe -ArgumentList $argStr -WorkingDirectory $updatesDir -PassThru -WindowStyle Hidden
+  } catch { Log ("could not start update helper: {0} - aborting" -f $_.Exception.Message); exit 1 }
+  if ($oldEnv) { $env:RUNE_UPDATE_COMPANION_DLL = $oldEnv } else { Remove-Item Env:RUNE_UPDATE_COMPANION_DLL -ErrorAction SilentlyContinue }
+  $p | Wait-Process -Timeout $InstallTimeoutSec -ErrorAction SilentlyContinue
+  if (-not $p.HasExited) { Log 'update helper still running after timeout - leaving it alone'; exit 1 }
+  $new = InstalledVer $installed
+  Log ("helper exit={0} installed now={1}" -f $p.ExitCode, $new)
+  if ($new -and $new -ge $sv) {
+    Log 'SUCCESS: Desktop updated'
+    Start-Sleep 2
+    if ((Get-AppProcs).Count -gt 0) { Log 'Desktop running again' }
+    elseif ($wasRunning) {
+      Log 'helper exited without relaunch - starting Desktop'
+      try { Start-Process -FilePath $installed | Out-Null; Start-Sleep 3 } catch { Log ("relaunch failed: {0}" -f $_) }
+      if ((Get-AppProcs).Count -gt 0) { Log 'Desktop running again' } else { Log 'WARNING: relaunch did not start' }
+    }
+    exit 0
+  }
+  Log 'WARNING: installed version did not reach staged version'
+  exit 1
 }
 Log ("installing {0} silently" -f $staged.Name)
 $p = Start-Process -FilePath $staged.FullName -ArgumentList '/S' -PassThru

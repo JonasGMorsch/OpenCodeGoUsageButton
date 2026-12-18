@@ -3,12 +3,16 @@
 // 5-hour / weekly / monthly bars. The Go key is read from the local server's
 // credential store (never logged, never printed) and used only to call the
 // usage endpoint. Refresh: every 5 min + after each prompt run + Refresh button.
+// Startup failures retry briefly (sidecar can still be booting) before showing err.
 const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 
 const USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
 const REFRESH_SECONDS = 300;
 const MIN_REFRESH_GAP_MS = 120000;
+// At app start the sidecar can still be booting: retry transient failures
+// briefly before surfacing `err` (seconds, same unit as task.delay).
+const STARTUP_RETRY_DELAYS = [1, 2, 3, 5, 8];
 
 function pct(v) {
   if (v === undefined || v === null) return -1;
@@ -133,8 +137,42 @@ module.exports = plugin.defineWindow((ctx) => {
     } catch (e) {}
   }
 
+  let retryTimer = null;
+  let retryAttempt = 0;
+
+  function clearRetry() {
+    if (retryTimer) {
+      try {
+        task.cancel(retryTimer);
+      } catch (e) {}
+      retryTimer = null;
+    }
+  }
+
+  function scheduleRetry() {
+    const delay = STARTUP_RETRY_DELAYS[retryAttempt];
+    if (delay === undefined) return false;
+    retryAttempt++;
+    clearRetry();
+    retryTimer = task.delay(delay, () => {
+      retryTimer = null;
+      task.spawn(() => refresh(true));
+    });
+    return true;
+  }
+
   function fail(msg) {
-    state.error = msg || "error";
+    const text = msg || "error";
+    // Startup races the sidecar, so retry first without flashing `err`.
+    // After a previous success keep showing the error while retrying.
+    if (scheduleRetry()) {
+      if (state.lastOk) {
+        state.error = text;
+        changed.Fire();
+      }
+      return;
+    }
+    state.error = text;
     changed.Fire();
   }
 
@@ -142,6 +180,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const now = Date.now();
     if (state.busy) return;
     if (!force && state.lastOk && now - state.lastOk < MIN_REFRESH_GAP_MS) return;
+    clearRetry();
     state.busy = true;
     changed.Fire();
     try {
@@ -191,6 +230,7 @@ module.exports = plugin.defineWindow((ctx) => {
       state.weeklyResetsAt = ms(w.resetsAt);
       state.monthlyResetsAt = ms(m.resetsAt);
       state.error = "";
+      retryAttempt = 0;
       state.lastOk = Date.now();
       publish();
       changed.Fire();
@@ -211,6 +251,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   ctx.Disposing.Connect(() => {
+    clearRetry();
     if (timer) {
       try {
         task.cancel(timer);

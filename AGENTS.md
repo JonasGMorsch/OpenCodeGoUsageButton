@@ -155,7 +155,10 @@ plugins/go-usage/
                  - command `show` ("Show Go usage")
                  - Models.SetGoUsage(...) -> native model-picker meter
                  - refresh: every 300 s + on session.execution.succeeded/
-                   failed (min 2 min gap) + manual Refresh
+                   failed (min 2 min gap) + manual Refresh; startup
+                   failures retry at 1/2/3/5/8 s without flashing err
+                   (sidecar may still be booting); error surfaces in
+                   the dialog once retries are exhausted
                  - key from Server.RequestAsync("GET","/api/credential"),
                    usage via Http.FetchAsync (browser UA)
   server.ts      server part: registers `go_usage` tool (namespace `go`,
@@ -171,9 +174,14 @@ scripts/go-key-rescue.py  stdlib-only rescue: copies the app's active
                  Also prints the 3 windows — the headless check that
                  replaced `/usage` (removed 2026-11-15).
 scripts/update-desktop.ps1  idle auto-updater for the Desktop app itself:
-                 staged-vs-installed version check (installed version
-                 read from opencode-desktop.dll / opencode-cli.version,
-                 or OpenCode.exe on <=2.5), backend-busy gate (live
+                 handles both staging layouts: 2.6.3+ ready bundle beside
+                 root (`Programs\.@opencode-aidesktop.ready-<sha256>-<pid>-<seq>`
+                 + `.@opencode-aidesktop.stage-receipt.json`) by carrying
+                 `install.json` in and running the staged exe's
+                 `--apply-update` helper from cache\Updates (swap, verify
+                 ready, relaunch), and legacy NSIS `pending\` installers
+                 (`/S`). Installed version read from opencode-desktop.dll
+                 / opencode-cli.version, or OpenCode.exe on <=2.5; backend-busy gate (live
                  sidecar drains via local API with service.json Basic
                  auth, port auto-discovered; falling back to
                  opencode.db* mtimes, default 5 min), graceful close,
@@ -352,11 +360,18 @@ Desktop >= 2.6.0.
 
 ## 8. Desktop app auto-update (Task Scheduler, Windows only)
 
-The app checks for updates itself every 10 min and stages the full
-installer into `%LOCALAPPDATA%\@opencodedesktop-updater\pending\`, but
-applying it needs a UI click. These two scripts close that gap —
-same apply order as the official flow (quit first, then install):
-`scripts/update-desktop.ps1` (gated applier) +
+The app checks for updates itself every 10 min and stages the update, but
+applying it needs a UI click. Staging layout changed in 2.6.3:
+- **2.6.3+**: app unpacks a ready bundle beside the install root at
+  `%LOCALAPPDATA%\Programs\.@opencode-aidesktop.ready-<sha256>-<pid>-<seq>\`
+  and writes `.@opencode-aidesktop.stage-receipt.json` (`{dir, version,
+  channel}`) beside it; the app DB also records `plugin.updater/rune.stagedBundle`.
+  The app's native "install on quit" pref is default false.
+- **<=2.6.2 (legacy)**: NSIS installer in
+  `%LOCALAPPDATA%\@opencodedesktop-updater\pending\` + `update-info.json`;
+  stale leftovers are normal.
+These two scripts close that gap — same apply order as the official flow
+(quit first, then install): `scripts/update-desktop.ps1` (gated applier) +
 `scripts/register-update-task.ps1` (one-time dual-trigger registration:
 ONIDLE trigger for instant firing at idle start PLUS a daily trigger
 repeating every 15 min as backstop — idle triggers are single-shot per
@@ -366,7 +381,19 @@ Verified from the app bundle: `quitAndInstall` means the APP quits
 itself first, then it spawns the installer — the installer never closes
 the app; quitting alone installs nothing on Windows. Our script mirrors
 that order headlessly (`CloseMainWindow`, then last-resort force-close
-on `opencode-desktop`, then silent NSIS /S install).
+on `opencode-desktop`, then apply).
+- Ready bundle (2.6.3+): once the app is closed, copy root `install.json`
+  into the ready dir, copy the staged `opencode-desktop.exe` +
+  `opencode-desktop.dll` to
+  `%LOCALAPPDATA%\rune-opencode.stable\Cache\Updates\opencode-update-helper-<pid>.{exe,dll}`
+  and run the helper with `--apply-update --wait 0 --root <root>
+  --staged <ready> --exe opencode-desktop.exe --version <ver>
+  --sha256 <dir-hash> --updates <updates> --cwd <home> --relaunch --`
+  and env `RUNE_UPDATE_COMPANION_DLL=opencode-desktop.dll`. The helper
+  swaps dirs, verifies new process readiness, relaunches and exits 0
+  (supervisor log: `<updates>\apply.log`). Version/sha come from the
+  receipt and ready dir name; the script validates both before acting.
+- Legacy pending installer: silent NSIS `/S` as before.
 Uses `conhost --headless` and not plain hidden PowerShell: hidden still
 flashes a console window on start; headless shows nothing at all and
 adds ~4 MB. Caveats: conhost --headless does NOT propagate the child
@@ -596,6 +623,18 @@ rules; it never touches sleep/hibernate.
    `state` as an argument. Smoke-test `init.js` with stubbed
    `@opencode/plugin` + `@opencode/ui` before restarting (copy it to
    `.cjs` in a temp dir: the repo's `package.json` is `type: module`).
+8. **2026-12-18: 2.6.4 update stayed unapplied ("already current")** →
+   2.6.3+ stages an unpacked ready bundle beside the install root (see §8)
+   instead of the legacy NSIS `pending` installer; the script only read
+   `pending` and logged `staged=2.6.3 installed=2.6.3`. Fixed:
+   `update-desktop.ps1` reads `.@opencode-aidesktop.stage-receipt.json` +
+   `.ready-*`, applies via the staged `--apply-update` helper, verified live
+   2.6.3 -> 2.6.4 with helper exit 0 and MAIN High.
+9. **2026-12-18: startup pill briefly showed `Usage: err`** → sidecar still
+   booting when the plugin's first refresh ran; clicking retried and
+   succeeded. Fixed: transient failures retry at 1/2/3/5/8 s, keep
+   `Usage: ...` until retries are exhausted, then surface `Error:` in the
+   dialog as before.
 
 ## 11. Retired: `/usage` is gone on purpose
 
