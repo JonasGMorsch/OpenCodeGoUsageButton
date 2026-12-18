@@ -43,6 +43,21 @@ Rune (Rust + WebView2). What changed for us:
   `<data>\plugins\<id>\` (no build step). Server plugins (`server.ts`,
   `tui.tsx` in `<config>\plugins\go-usage\`) are unchanged.
 
+### Restart rule for agents: mid-prompt interruption is intended
+
+Editing `init.js` / `plugin.toml` requires a full Desktop restart, and the
+restart is ALWAYS INSTANT (there is no delay option). Fire it detached:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.config\opencode\scripts\restart-desktop.ps1" -Detached
+```
+
+That kills the app and the running agent session **mid-prompt on purpose**.
+OpenCode reopens and resumes the same prompt; the resumed agent then runs
+`check-admin.ps1`, confirms the plugin loaded, and finishes its checks.
+Do not end the turn first, do not wait for a clean reply, and do not ask
+the user to restart. A clean turn-end defeats the resume test.
+
 ## 0. Prerequisites (new machine / new account)
 
 - Node.js 18+ on PATH (`node --version`) for `npm install` of the
@@ -187,18 +202,19 @@ scripts/restart-desktop.ps1  full restart: kills opencode-desktop +
                  opencode-cli/opencode-pty/bun, verifies none remain,
                  relaunches the app (elevated via -Verb RunAs when the
                  caller is not elevated; UAC consents once).
-                 Instant by default (no delay; `-DelaySeconds N` only
-                 when wanted); `-Detached` re-spawns the script hidden
-                 in its own process so an agent survives the kill;
-                 `-NoRelaunch` stops without relaunching.
+                 ALWAYS instant (no delay option at all); `-Detached`
+                 re-spawns the script hidden in its own process so it
+                 survives the kill; `-NoRelaunch` stops without
+                 relaunching.
                  AGENT WORKFLOW (standing rule): after changing plugin
                  files, reload = restart. Fire an INSTANT restart
                  mid-turn with `powershell -NoProfile -ExecutionPolicy
                  Bypass -File scripts\restart-desktop.ps1 -Detached` and
                  end the turn; OpenCode RESUMES the prompt after the
                  restart, so the agent can verify check-admin + the
-                 plugin/dialog afterwards. Do not ask the user to
-                 restart or reload by hand.
+                 plugin/dialog afterwards. The mid-prompt interruption is
+                 intended - a clean turn-end defeats the resume test. Do
+                 not ask the user to restart or reload by hand.
 install.ps1 / install.sh  plugin copy (server half -> config plugins,
                  GUI half -> data plugins), npm install for the server
                  half, script copy (incl. key rescue).

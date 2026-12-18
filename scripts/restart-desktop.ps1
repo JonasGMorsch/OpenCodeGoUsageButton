@@ -5,13 +5,14 @@
 # Task Manager groups them as "Bun", but Get-Process bun never matches
 # them. (If no bun process exists at all, the sidecar lives inside an
 # OpenCode utility process - killing OpenCode covers it.)
-# Instant by default: kills immediately, then relaunches as soon as every
-# process is gone.
-# Agent use: this kills your own host, so fire it detached and end the
-# turn at once (no delay needed):
+# Always instant: kills immediately, then relaunches as soon as every
+# process is gone. There is NO delay option. Agent use: this kills your own
+# host ON PURPOSE; the current prompt is interrupted mid-prompt BY DESIGN
+# and OpenCode resumes it after the relaunch, where the agent verifies.
+# Fire it detached and end the turn at once:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File "<repo>\scripts\restart-desktop.ps1" -Detached
-# -Detached re-spawns this script hidden in its own process, so it
-# survives the kill; OpenCode resumes the prompt after the relaunch.
+# -Detached re-spawns this script hidden in its own process so it survives
+# the kill. Never end the turn before firing, and never ask the user.
 # Relaunch: the RUNASADMIN shim is honored by shell launches (Explorer /
 # Start menu), NOT by Start-Process from a non-elevated process - that
 # yields a Medium app with the shim still in place (seen 2026-12-17).
@@ -19,14 +20,12 @@
 # (one UAC consent) so the app really runs as admin.
 # Logs to restart-desktop.log next to opencode.log.
 param(
-  [int]$DelaySeconds = 0,
   [switch]$NoRelaunch,
   [switch]$Detached
 )
 $ErrorActionPreference = 'Continue'
 if ($Detached) {
   $argList = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSCommandPath + '"'))
-  if ($DelaySeconds -gt 0) { $argList += @('-DelaySeconds', "$DelaySeconds") }
   if ($NoRelaunch) { $argList += '-NoRelaunch' }
   Start-Process powershell -WindowStyle Hidden -ArgumentList $argList
   return
@@ -38,7 +37,6 @@ $names = @('opencode-desktop','opencode-cli','opencode-pty','bun')
 $appExe = Join-Path $env:LOCALAPPDATA 'Programs\@opencode-aidesktop\opencode-desktop.exe'
 if (!(Test-Path $appExe)) { $appExe = Join-Path $env:LOCALAPPDATA 'Programs\@opencode-aidesktop\OpenCode.exe' }
 if (!(Test-Path $appExe)) { $appExe = Join-Path $env:LOCALAPPDATA 'Programs\ai.opencode.desktop\OpenCode.exe' }
-if ($DelaySeconds -gt 0) { Log ("waiting {0}s before kill" -f $DelaySeconds); Start-Sleep -Seconds $DelaySeconds }
 $before = (Get-Process $names -ErrorAction SilentlyContinue | Measure-Object).Count
 Log ("stopping: found {0} processes" -f $before)
 Get-Process $names -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
